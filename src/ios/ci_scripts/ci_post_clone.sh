@@ -12,13 +12,15 @@ source "$repo/app.env"; source "$repo/job.env"
 
 say "source $SOURCE_REPO at $SOURCE_REF, profile $PROFILE"
 key="$(mktemp)"; chmod 600 "$key"; printf '%s' "$SOURCE_REPO_SSH_KEY_B64" | base64 -d > "$key"
+# Xcode Cloud rewrites GitHub addresses to its own login in the global git settings; this fetch uses our key.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=$repo/github_known_hosts -o StrictHostKeyChecking=yes"
 cd "$repo/src"
 git init -q .
 git remote add origin "git@github.com:$SOURCE_REPO.git"
 retry git fetch -q --depth 1 origin "$SOURCE_REF"
 git checkout -q --force FETCH_HEAD
-rm -f "$key"; unset GIT_SSH_COMMAND SOURCE_REPO_SSH_KEY_B64
+rm -f "$key"; unset GIT_SSH_COMMAND GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_NOSYSTEM SOURCE_REPO_SSH_KEY_B64
 say "checked out $(git rev-parse HEAD)"
 
 node_version=20.19.6; arch="$(uname -m)"; [ "$arch" = x86_64 ] && arch=x64
